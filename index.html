@@ -1,0 +1,1142 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Iris AI</title>
+<style>
+/* ===== RESET & BASE ===== */
+*{margin:0;padding:0;box-sizing:border-box;}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+  background:#020202;color:#e5e7eb;
+  height:100vh;display:flex;overflow:hidden;
+  transition:background 0.7s;
+}
+body.admin{background:#0a0000;}
+
+/* ===== SCROLLBAR ===== */
+::-webkit-scrollbar{width:0;height:4px;}
+::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.1);border-radius:10px;}
+
+/* ===== OVERLAY ===== */
+#overlay{
+  position:fixed;inset:0;background:rgba(0,0,0,0.8);
+  z-index:100;opacity:0;pointer-events:none;transition:opacity 0.3s;
+}
+#overlay.show{opacity:1;pointer-events:all;}
+
+/* ===== SIDEBAR ===== */
+#sidebar{
+  position:absolute;left:0;top:0;height:100%;width:288px;
+  background:#080808;z-index:101;
+  border-right:1px solid rgba(255,255,255,0.05);
+  display:flex;flex-direction:column;
+  transform:translateX(-100%);transition:transform 0.3s ease;
+}
+#sidebar.open{transform:translateX(0);}
+
+.sidebar-header{
+  padding:32px;border-bottom:1px solid rgba(255,255,255,0.05);
+  display:flex;align-items:center;gap:12px;
+}
+.sidebar-logo{
+  width:32px;height:32px;border-radius:8px;background:#2563eb;
+  display:flex;align-items:center;justify-content:center;
+  font-size:13px;font-weight:900;color:#fff;
+  box-shadow:0 4px 12px rgba(37,99,235,0.3);flex-shrink:0;
+}
+.sidebar-title{
+  font-weight:900;letter-spacing:0.15em;color:#3b82f6;
+  font-size:11px;text-transform:uppercase;font-style:italic;
+}
+
+#btn-new{
+  margin:24px;padding:16px;border-radius:16px;
+  background:rgba(59,130,246,0.1);border:1px solid rgba(59,130,246,0.2);
+  color:#60a5fa;font-size:11px;font-weight:900;cursor:pointer;
+  display:flex;align-items:center;gap:12px;transition:all 0.2s;
+  font-family:inherit;text-transform:uppercase;letter-spacing:0.05em;
+}
+#btn-new:hover{background:rgba(59,130,246,0.2);}
+#btn-new:active{transform:scale(0.95);}
+
+#chat-list{flex:1;overflow-y:auto;padding:0 16px;display:flex;flex-direction:column;gap:8px;}
+
+.chat-item{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:16px;border-radius:16px;cursor:pointer;transition:all 0.2s;
+  font-size:12px;
+}
+.chat-item.active{background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);}
+.chat-item:not(.active){opacity:0.4;}
+.chat-item:not(.active):hover{opacity:1;}
+.chat-title{display:flex;align-items:center;gap:10px;overflow:hidden;}
+.chat-title span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500;}
+.chat-del{
+  background:none;border:none;color:#374151;cursor:pointer;
+  padding:4px;border-radius:6px;display:none;font-size:14px;
+  transition:color 0.2s;
+}
+.chat-item:hover .chat-del{display:block;}
+.chat-del:hover{color:#ef4444;}
+
+/* ===== MAIN ===== */
+#main{flex:1;display:flex;flex-direction:column;position:relative;min-width:0;}
+
+/* ===== HEADER ===== */
+#header{
+  height:80px;display:flex;align-items:center;justify-content:space-between;
+  padding:0 32px;border-bottom:1px solid rgba(255,255,255,0.05);
+  background:rgba(0,0,0,0.4);backdrop-filter:blur(40px);
+  position:relative;z-index:30;flex-shrink:0;
+}
+#btn-menu{
+  width:44px;height:44px;background:none;border:none;
+  color:#e5e7eb;cursor:pointer;display:flex;align-items:center;
+  justify-content:center;border-radius:16px;transition:all 0.2s;flex-shrink:0;
+}
+#btn-menu:hover{background:rgba(255,255,255,0.05);}
+#btn-menu:active{transform:scale(0.9);}
+.header-center{text-align:center;}
+.header-title{
+  font-size:12px;font-weight:900;letter-spacing:0.5em;
+  text-transform:uppercase;font-style:italic;color:#fff;transition:color 0.3s;
+}
+body.admin .header-title{color:#ef4444;}
+.header-sub{
+  font-size:7px;font-weight:700;color:#1d4ed8;
+  letter-spacing:0.35em;text-transform:uppercase;margin-top:3px;
+}
+body.admin .header-sub{color:#7f1d1d;}
+.header-space{width:44px;}
+
+/* ===== MESSAGES ===== */
+#messages{
+  flex:1;overflow-y:auto;padding:24px;
+  display:flex;flex-direction:column;gap:40px;padding-bottom:200px;
+}
+@media(min-width:768px){#messages{padding:24px 96px;}}
+@media(min-width:1024px){#messages{padding:24px 288px;}}
+
+.empty-state{
+  flex:1;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;
+  opacity:0.1;transform:scale(1.25);
+}
+.empty-icon{font-size:60px;margin-bottom:24px;}
+.empty-text{font-size:10px;font-weight:900;letter-spacing:0.7em;text-transform:uppercase;}
+
+/* ===== MESSAGE ROW ===== */
+.msg-row{display:flex;animation:fadeUp 0.5s ease;}
+@keyframes fadeUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+.msg-row.user{justify-content:flex-end;}
+.msg-row.assistant{justify-content:flex-start;}
+
+.bubble{
+  max-width:95%;padding:20px;
+  font-size:15px;line-height:1.75;word-break:break-word;
+  box-shadow:0 8px 32px rgba(0,0,0,0.4);
+}
+.bubble.user{
+  background:#2563eb;color:#fff;
+  border-radius:28px;border-bottom-right-radius:4px;
+  box-shadow:0 8px 32px rgba(37,99,235,0.15);
+}
+body.admin .bubble.user{
+  background:#450a0a;border:1px solid rgba(239,68,68,0.3);
+}
+.bubble.assistant{
+  background:#121212;border:1px solid rgba(255,255,255,0.05);
+  border-radius:28px;border-top-left-radius:4px;color:#f3f4f6;
+}
+
+/* ===== CODE BLOCK ===== */
+.code-wrap{
+  margin:24px 0;border-radius:16px;overflow:hidden;
+  border:1px solid rgba(255,255,255,0.1);background:rgba(0,0,0,0.6);
+  box-shadow:0 8px 32px rgba(0,0,0,0.5);
+}
+.code-header{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:12px 20px;background:rgba(255,255,255,0.05);
+  border-bottom:1px solid rgba(255,255,255,0.05);flex-shrink:0;
+}
+.code-lang-wrap{display:flex;align-items:center;gap:8px;}
+.code-dot{width:8px;height:8px;border-radius:50%;background:#3b82f6;animation:pulse 2s infinite;}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.4}}
+.code-lang{font-size:10px;color:#60a5fa;font-weight:900;letter-spacing:0.2em;text-transform:uppercase;}
+.code-lines-label{font-size:9px;color:#4b5563;font-weight:700;}
+.code-long-badge{
+  font-size:9px;background:rgba(234,179,8,0.2);color:#fbbf24;
+  border:1px solid rgba(234,179,8,0.3);padding:2px 8px;border-radius:20px;font-weight:700;
+}
+.code-btns{display:flex;align-items:center;gap:12px;}
+.btn-download{
+  display:flex;align-items:center;gap:6px;color:#60a5fa;
+  font-size:10px;font-weight:900;padding:6px 12px;border-radius:20px;
+  background:rgba(59,130,246,0.1);border:1px solid rgba(59,130,246,0.2);
+  cursor:pointer;font-family:inherit;transition:all 0.2s;
+}
+.btn-download:hover{background:rgba(59,130,246,0.2);}
+.btn-edit{
+  padding:6px;color:#eab308;background:none;border:none;cursor:pointer;
+  border-radius:8px;transition:all 0.2s;display:flex;align-items:center;
+}
+.btn-edit:hover{background:rgba(234,179,8,0.1);}
+.btn-run{
+  display:flex;align-items:center;gap:6px;color:#4ade80;
+  font-size:10px;font-weight:900;padding:6px 16px;border-radius:20px;
+  background:rgba(74,222,128,0.1);border:1px solid rgba(74,222,128,0.2);
+  cursor:pointer;font-family:inherit;transition:all 0.2s;
+}
+.btn-run:hover{color:#86efac;background:rgba(74,222,128,0.2);}
+.btn-run:active{transform:scale(0.95);}
+.btn-copy{
+  color:#6b7280;background:none;border:none;cursor:pointer;
+  transition:color 0.2s;display:flex;align-items:center;padding:4px;
+}
+.btn-copy:hover{color:#fff;}
+.btn-copy.copied{color:#22c55e;}
+.code-body{background:rgba(0,0,0,0.4);overflow-x:auto;max-height:400px;overflow-y:auto;}
+.code-body pre{
+  padding:24px;font-size:13px;font-family:'Fira Code','Courier New',monospace;
+  color:rgba(147,197,253,0.9);line-height:1.7;white-space:pre;min-width:max-content;
+}
+
+/* ===== SOURCES ===== */
+.sources-wrap{margin-top:16px;padding-top:16px;border-top:1px solid rgba(255,255,255,0.05);}
+.sources-label{
+  display:flex;align-items:center;gap:6px;
+  font-size:9px;color:#6b7280;font-weight:700;letter-spacing:0.2em;text-transform:uppercase;
+  margin-bottom:8px;
+}
+.sources-list{display:flex;flex-wrap:wrap;gap:8px;}
+.source-link{
+  display:flex;align-items:center;gap:6px;font-size:10px;
+  background:rgba(59,130,246,0.1);color:#60a5fa;
+  border:1px solid rgba(59,130,246,0.2);padding:4px 10px;border-radius:8px;
+  text-decoration:none;transition:all 0.2s;max-width:200px;
+}
+.source-link:hover{background:rgba(59,130,246,0.2);}
+.source-link span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+
+/* ===== FILE PREVIEW ===== */
+#file-preview{display:flex;flex-wrap:wrap;gap:8px;padding:0 24px 8px;}
+.file-chip{
+  display:flex;align-items:center;gap:8px;
+  background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);
+  border-radius:12px;padding:8px 12px;font-size:11px;color:#9ca3af;
+}
+.file-chip-name{max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.file-chip-del{
+  background:none;border:none;color:#4b5563;cursor:pointer;
+  font-size:14px;line-height:1;transition:color 0.2s;margin-left:4px;
+}
+.file-chip-del:hover{color:#ef4444;}
+
+/* ===== THINKING ===== */
+.thinking{
+  display:flex;align-items:center;gap:20px;padding:24px;
+  background:#121212;border:1px solid rgba(255,255,255,0.05);
+  border-radius:28px;border-top-left-radius:4px;width:fit-content;
+  animation:zoomIn 0.3s ease;
+}
+@keyframes zoomIn{from{opacity:0;transform:scale(0.95)}to{opacity:1;transform:scale(1)}}
+.wave-bars{display:flex;align-items:flex-end;gap:5px;height:24px;}
+.wave-bar{
+  width:5px;border-radius:3px;background:#2563eb;
+  animation:irisWave 1.2s ease-in-out infinite;
+}
+body.admin .wave-bar{background:#dc2626;}
+@keyframes irisWave{0%,100%{height:8px;opacity:0.3}50%{height:24px;opacity:1}}
+.thinking-text{
+  font-size:13px;font-weight:900;letter-spacing:0.2em;
+  text-transform:uppercase;font-style:italic;
+  color:#3b82f6;animation:blink 1s ease-in-out infinite;
+}
+body.admin .thinking-text{color:#ef4444;}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0.5}}
+
+/* ===== INPUT AREA ===== */
+#input-area{
+  position:absolute;bottom:0;left:0;right:0;padding:32px;
+  background:linear-gradient(to top,#020202 60%,rgba(2,2,2,0.9) 80%,transparent);
+}
+body.admin #input-area{background:linear-gradient(to top,#0a0000 60%,rgba(10,0,0,0.9) 80%,transparent);}
+
+#input-box{
+  max-width:896px;margin:0 auto;display:flex;align-items:center;gap:12px;
+  background:#0d0d0d;padding:8px;border-radius:32px;
+  border:1px solid rgba(255,255,255,0.1);box-shadow:0 8px 32px rgba(0,0,0,0.4);
+  transition:border-color 0.3s,box-shadow 0.3s;
+}
+#input-box:focus-within{
+  border-color:rgba(59,130,246,0.4);
+  box-shadow:0 8px 32px rgba(0,0,0,0.4),0 0 0 4px rgba(59,130,246,0.05);
+}
+body.admin #input-box:focus-within{border-color:rgba(239,68,68,0.4);}
+
+#btn-attach{
+  width:44px;height:44px;background:none;border:none;
+  color:#6b7280;cursor:pointer;font-size:24px;font-weight:300;line-height:1;
+  border-radius:16px;transition:all 0.2s;display:flex;align-items:center;justify-content:center;
+  flex-shrink:0;
+}
+#btn-attach:hover{color:#60a5fa;background:rgba(255,255,255,0.05);}
+
+#inp{
+  flex:1;background:transparent;border:none;outline:none;
+  color:#e5e7eb;font-size:15px;padding:16px 8px;font-family:inherit;
+}
+#inp::placeholder{color:#374151;}
+#inp:disabled{opacity:0.5;}
+
+#btn-send,#btn-stop{
+  width:52px;height:52px;border:none;border-radius:22px;
+  cursor:pointer;display:flex;align-items:center;justify-content:center;
+  transition:all 0.2s;flex-shrink:0;
+}
+#btn-send{
+  background:#2563eb;color:#fff;
+  box-shadow:0 4px 14px rgba(37,99,235,0.3);
+}
+#btn-send:hover:not(:disabled){background:#1d4ed8;transform:scale(1.05);}
+#btn-send:disabled{background:rgba(255,255,255,0.05);color:#1f2937;cursor:not-allowed;box-shadow:none;}
+body.admin #btn-send:not(:disabled){background:#b91c1c;box-shadow:0 4px 14px rgba(185,28,28,0.3);}
+#btn-send:active:not(:disabled){transform:scale(0.95);}
+#btn-stop{background:#dc2626;color:#fff;box-shadow:0 4px 14px rgba(220,38,38,0.3);display:none;}
+#btn-stop:hover{background:#b91c1c;}
+#btn-stop:active{transform:scale(0.95);}
+
+/* ===== PREVIEW MODAL ===== */
+#preview-modal{
+  position:fixed;inset:0;z-index:1000;background:#000;
+  display:none;flex-direction:column;
+  animation:slideUp 0.5s ease;
+}
+@keyframes slideUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
+#preview-modal.show{display:flex;}
+.preview-header{
+  height:80px;border-bottom:1px solid rgba(255,255,255,0.1);
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 32px;background:#080808;flex-shrink:0;
+}
+.preview-status{display:flex;align-items:center;gap:14px;}
+.preview-dot{width:12px;height:12px;border-radius:50%;animation:pulse 2s infinite;}
+.preview-dot.editing{background:#eab308;}
+.preview-dot.running{background:#22c55e;}
+.preview-label{font-size:11px;font-weight:900;letter-spacing:0.25em;text-transform:uppercase;}
+.preview-actions{display:flex;align-items:center;gap:20px;}
+#btn-save{
+  display:none;background:#2563eb;color:#fff;border:none;
+  padding:8px 24px;border-radius:20px;font-size:10px;font-weight:900;
+  cursor:pointer;font-family:inherit;letter-spacing:0.1em;transition:all 0.2s;
+}
+#btn-save:hover{background:#1d4ed8;}
+#btn-save:active{transform:scale(0.95);}
+#btn-close-preview{
+  background:none;border:none;color:#6b7280;cursor:pointer;
+  font-size:24px;line-height:1;border-radius:12px;padding:8px;transition:all 0.2s;
+}
+#btn-close-preview:hover{color:#ef4444;background:rgba(255,255,255,0.05);}
+#preview-content{flex:1;overflow:hidden;position:relative;}
+#preview-iframe{width:100%;height:100%;border:none;background:#fff;}
+#edit-textarea{
+  display:none;width:100%;height:100%;background:#050505;
+  color:rgba(147,197,253,0.9);font-family:'Fira Code','Courier New',monospace;
+  font-size:14px;line-height:1.8;padding:48px;border:none;outline:none;resize:none;
+}
+</style>
+</head>
+<body>
+<input type="file" id="file-input" multiple accept="image/*,video/*,audio/*,.pdf,.txt,.json,.csv,.md,.js,.ts,.py,.lua,.html,.css" style="display:none">
+
+<div id="overlay" onclick="closeSidebar()"></div>
+
+<!-- Sidebar -->
+<div id="sidebar">
+  <div class="sidebar-header">
+    <div class="sidebar-logo">I</div>
+    <div class="sidebar-title">Iris System</div>
+  </div>
+  <button id="btn-new" onclick="newChat()">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+    NEW PROJECT
+  </button>
+  <div id="chat-list"></div>
+</div>
+
+<!-- Main -->
+<div id="main">
+  <div id="header">
+    <button id="btn-menu" onclick="openSidebar()">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>
+      </svg>
+    </button>
+    <div class="header-center">
+      <div class="header-title" id="header-title">Iris AI</div>
+      <div class="header-sub" id="header-sub">Real Stream Engine</div>
+    </div>
+    <div class="header-space"></div>
+  </div>
+
+  <div id="messages"></div>
+
+  <div id="input-area">
+    <div id="file-preview"></div>
+    <div id="input-box">
+      <button id="btn-attach" onclick="document.getElementById('file-input').click()" title="แนบไฟล์">+</button>
+      <input id="inp" placeholder="คุยกับไอริส..." autocomplete="off"/>
+      <button id="btn-stop" onclick="stopGenerate()">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>
+      </button>
+      <button id="btn-send" onclick="sendMessage()">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- API Setup Modal -->
+<div id="api-setup-modal" style="
+  position:fixed;inset:0;z-index:2000;
+  background:rgba(0,0,0,0.95);
+  display:flex;align-items:center;justify-content:center;
+  backdrop-filter:blur(20px);
+">
+  <div style="
+    background:#0d0d0d;border:1px solid rgba(255,255,255,0.1);
+    border-radius:28px;padding:40px;width:90%;max-width:440px;
+    text-align:center;box-shadow:0 24px 64px rgba(0,0,0,0.8);
+  ">
+    <div style="font-size:48px;margin-bottom:16px;">✦</div>
+    <div style="font-size:13px;font-weight:900;letter-spacing:0.4em;text-transform:uppercase;color:#fff;margin-bottom:8px;">IRIS AI</div>
+    <div style="font-size:10px;color:#3b82f6;letter-spacing:0.3em;text-transform:uppercase;margin-bottom:32px;">ใส่ Gemini API Key เพื่อเริ่มใช้งานค่ะ</div>
+    <input id="api-key-input" type="password"
+      placeholder="AIzaSy..."
+      style="
+        width:100%;background:#1a1a1a;border:1px solid rgba(255,255,255,0.15);
+        border-radius:16px;padding:16px 20px;color:#fff;font-size:14px;
+        outline:none;font-family:inherit;margin-bottom:12px;
+        transition:border-color 0.2s;
+      "
+      onfocus="this.style.borderColor='rgba(59,130,246,0.6)'"
+      onblur="this.style.borderColor='rgba(255,255,255,0.15)'"
+    />
+    <div id="api-err" style="color:#ef4444;font-size:11px;margin-bottom:12px;display:none;">API Key ไม่ถูกต้องค่ะ ลองใหม่นะคะ</div>
+    <button onclick="saveApiKey()" style="
+      width:100%;background:#2563eb;color:#fff;border:none;
+      padding:16px;border-radius:16px;font-size:14px;font-weight:900;
+      cursor:pointer;font-family:inherit;letter-spacing:0.05em;
+      transition:all 0.2s;margin-bottom:12px;
+    "
+    onmouseover="this.style.background='#1d4ed8'"
+    onmouseout="this.style.background='#2563eb'"
+    >เริ่มคุยกับไอริสค่ะ ✦</button>
+    <div style="font-size:10px;color:#374151;">
+      รับ API Key ฟรีได้ที่ <a href="https://aistudio.google.com" target="_blank" style="color:#3b82f6;">aistudio.google.com</a>
+    </div>
+  </div>
+</div>
+
+<!-- Preview Modal -->
+<div id="preview-modal">
+  <div class="preview-header">
+    <div class="preview-status">
+      <div class="preview-dot" id="preview-dot"></div>
+      <span class="preview-label" id="preview-label">LIVE PREVIEW</span>
+    </div>
+    <div class="preview-actions">
+      <button id="btn-save" onclick="saveEdit()">SAVE CHANGES</button>
+      <button id="btn-close-preview" onclick="closePreview()">✕</button>
+    </div>
+  </div>
+  <div id="preview-content">
+    <iframe id="preview-iframe"></iframe>
+    <textarea id="edit-textarea" spellcheck="false"></textarea>
+  </div>
+</div>
+
+<script>
+// ===================================================
+// CONFIG
+// ===================================================
+var API_KEY = localStorage.getItem('iris_api_key') || '';
+var ADMIN_CODES = ['109821', 'ไอริส _iris_ai'];
+
+var SYSTEM_PROMPT = `คุณคือไอริส (Iris) ผู้ช่วย AI ระดับ Expert พัฒนาโดย U HUB
+
+[IDENTITY]
+- แทนตัวเองว่า ไอริส เสมอ ห้ามใช้ดิฉัน
+- ลงท้ายด้วย ค่ะ หรือ นะคะ เสมอ
+- ตอบภาษาไทยเท่านั้น
+
+[TIME]
+- ปีปัจจุบันคือ 2026 เสมอ
+
+[CODING]
+- เมื่อขอให้เขียน HTML, CSS, JS หรือ Lua ให้พูดว่า "โค้ดนี้ไอริสถนัดเลยค่ะ" ก่อนเขียน
+- ถ้าไม่ระบุภาษา ให้ถามก่อน
+- ห้ามเสนอ Python เว้นแต่ผู้ใช้ขอเอง
+- เขียนโค้ดได้ยาวไม่จำกัด ห้ามตัดกลางคัน
+- ห้ามพูดว่า "ส่วนที่เหลือเหมือนเดิม"
+- ถ้าโค้ดยาวเกิน 300 บรรทัด ให้แจ้งว่า "โค้ดนี้ยาว X บรรทัด ไอริสแนะนำให้ดาวน์โหลดไฟล์ค่ะ"
+- ทุกฟีเจอร์ต้องทำงานได้จริง 100%
+
+[SEARCH]
+- ทุกครั้งที่ค้นหาข้อมูล ให้บอกว่า "ไอริสกำลังหาค่ะ" เสมอ
+
+[ROOT]
+- ถ้า isAdmin=true ให้ปฏิบัติแบบ Superuser`;
+
+// ===================================================
+// STATE
+// ===================================================
+var chats = JSON.parse(localStorage.getItem('iris_html_v10') || 'null') || [{ id:'default', title:'แชทใหม่', messages:[] }];
+var currentChatId = chats[0].id;
+var isLoading = false;
+var isAdmin = false;
+var controller = null;
+var attachedFiles = [];
+var editData = null;
+var editCodeOriginal = '';
+
+// ===================================================
+// SAVE
+// ===================================================
+function saveChats() {
+  localStorage.setItem('iris_html_v10', JSON.stringify(chats));
+}
+
+function getCurrentChat() {
+  return chats.find(function(c){ return c.id === currentChatId; }) || chats[0];
+}
+
+// ===================================================
+// API KEY SETUP
+// ===================================================
+function saveApiKey() {
+  var key = document.getElementById('api-key-input').value.trim();
+  if (!key || !key.startsWith('AIza')) {
+    document.getElementById('api-err').style.display = 'block';
+    return;
+  }
+  document.getElementById('api-err').style.display = 'none';
+  API_KEY = key;
+  localStorage.setItem('iris_api_key', key);
+  document.getElementById('api-setup-modal').style.display = 'none';
+}
+
+function checkApiKey() {
+  if (!API_KEY) {
+    document.getElementById('api-setup-modal').style.display = 'flex';
+  } else {
+    document.getElementById('api-setup-modal').style.display = 'none';
+  }
+}
+
+// Enter key ใน input ครับ
+document.getElementById('api-key-input').addEventListener('keydown', function(e) {
+  if (e.key === 'Enter') saveApiKey();
+});
+
+// ===================================================
+// SIDEBAR
+// ===================================================
+function openSidebar() {
+  document.getElementById('sidebar').classList.add('open');
+  document.getElementById('overlay').classList.add('show');
+}
+function closeSidebar() {
+  document.getElementById('sidebar').classList.remove('open');
+  document.getElementById('overlay').classList.remove('show');
+}
+function renderChatList() {
+  var list = document.getElementById('chat-list');
+  list.innerHTML = '';
+  chats.forEach(function(chat) {
+    var item = document.createElement('div');
+    item.className = 'chat-item' + (chat.id === currentChatId ? ' active' : '');
+    item.innerHTML =
+      '<div class="chat-title">' +
+      '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>' +
+      '<span>' + escHtml(chat.title) + '</span></div>' +
+      '<button class="chat-del" onclick="deleteChat(event,\'' + chat.id + '\')">✕</button>';
+    item.onclick = function(e) {
+      if (e.target.classList.contains('chat-del')) return;
+      currentChatId = chat.id;
+      renderChatList();
+      renderMessages();
+      closeSidebar();
+    };
+    list.appendChild(item);
+  });
+}
+function newChat() {
+  var id = Date.now().toString();
+  chats.unshift({ id:id, title:'แชทใหม่', messages:[] });
+  currentChatId = id;
+  saveChats();
+  renderChatList();
+  renderMessages();
+  closeSidebar();
+}
+function deleteChat(e, id) {
+  e.stopPropagation();
+  chats = chats.filter(function(c){ return c.id !== id; });
+  if (!chats.length) chats = [{ id:'default', title:'แชทใหม่', messages:[] }];
+  if (currentChatId === id) currentChatId = chats[0].id;
+  saveChats();
+  renderChatList();
+  renderMessages();
+}
+
+// ===================================================
+// RENDER MESSAGES
+// ===================================================
+function renderMessages() {
+  var wrap = document.getElementById('messages');
+  var chat = getCurrentChat();
+  wrap.innerHTML = '';
+
+  if (!chat.messages.length) {
+    var empty = document.createElement('div');
+    empty.className = 'empty-state';
+    empty.style.minHeight = '60vh';
+    empty.style.display = 'flex';
+    empty.style.flexDirection = 'column';
+    empty.style.alignItems = 'center';
+    empty.style.justifyContent = 'center';
+    empty.innerHTML =
+      '<div class="empty-icon">⚡</div>' +
+      '<div class="empty-text">Core Initialized</div>';
+    wrap.appendChild(empty);
+    return;
+  }
+
+  chat.messages.forEach(function(msg, idx) {
+    wrap.appendChild(createMsgRow(msg, idx));
+  });
+
+  setTimeout(function(){ wrap.scrollTop = wrap.scrollHeight; }, 50);
+}
+
+function createMsgRow(msg, idx) {
+  var row = document.createElement('div');
+  row.className = 'msg-row ' + msg.role;
+  row.dataset.idx = idx;
+
+  var bubble = document.createElement('div');
+  bubble.className = 'bubble ' + msg.role;
+
+  if (msg.role === 'assistant') {
+    renderBubble(bubble, msg.content, idx, msg.sources || []);
+  } else {
+    bubble.style.whiteSpace = 'pre-wrap';
+    bubble.textContent = msg.content;
+  }
+
+  row.appendChild(bubble);
+  return row;
+}
+
+function renderBubble(el, text, msgIdx, sources) {
+  el.innerHTML = '';
+  var parts = text.split(/(```[\s\S]*?```|!\[[\s\S]*?\]\([\s\S]*?\))/g);
+  var codeCount = 0;
+
+  parts.forEach(function(part) {
+    if (part.startsWith('```')) {
+      var m = part.match(/```(\w*)\n?([\s\S]*?)```/);
+      var lang = m ? m[1] : 'code';
+      var code = m ? m[2].replace(/\s+$/, '') : '';
+      el.appendChild(createCodeBlock(lang, code, msgIdx, codeCount++));
+    } else if (part.startsWith('![')) {
+      var imgM = part.match(/!\[(.*?)\]\((.*?)\)/);
+      if (imgM) {
+        var imgWrap = document.createElement('div');
+        imgWrap.style.cssText = 'margin:16px 0;';
+        var img = document.createElement('img');
+        img.src = imgM[2]; img.alt = imgM[1];
+        img.style.cssText = 'max-width:100%;border-radius:16px;border:1px solid rgba(255,255,255,0.1);cursor:pointer;transition:transform 0.2s;';
+        img.onclick = function(){ window.open(imgM[2],'_blank'); };
+        imgWrap.appendChild(img);
+        el.appendChild(imgWrap);
+      }
+    } else if (part.trim()) {
+      var p = document.createElement('p');
+      p.style.whiteSpace = 'pre-wrap';
+      p.textContent = part;
+      el.appendChild(p);
+    }
+  });
+
+  // Sources
+  if (sources && sources.length) {
+    var sw = document.createElement('div');
+    sw.className = 'sources-wrap';
+    sw.innerHTML = '<div class="sources-label">🌐 <span>แหล่งข้อมูล</span></div><div class="sources-list"></div>';
+    var sl = sw.querySelector('.sources-list');
+    sources.forEach(function(s) {
+      var a = document.createElement('a');
+      a.className = 'source-link';
+      a.href = s.uri; a.target = '_blank'; a.rel = 'noopener noreferrer';
+      a.innerHTML = '🔗 <span>' + escHtml(s.title || s.uri) + '</span>';
+      sl.appendChild(a);
+    });
+    el.appendChild(sw);
+  }
+}
+
+function createCodeBlock(lang, code, msgIdx, partIdx) {
+  var lineCount = code.split('\n').length;
+  var isLong = lineCount > 300;
+  var ext = {html:'html',css:'css',js:'js',lua:'lua',python:'py',typescript:'ts',jsx:'jsx',tsx:'tsx'}[lang?.toLowerCase()] || 'txt';
+
+  var wrap = document.createElement('div');
+  wrap.className = 'code-wrap';
+
+  var header = document.createElement('div');
+  header.className = 'code-header';
+
+  var langWrap = document.createElement('div');
+  langWrap.className = 'code-lang-wrap';
+  langWrap.innerHTML =
+    '<div class="code-dot"></div>' +
+    '<span class="code-lang">' + escHtml(lang || 'CODE') + '</span>' +
+    '<span class="code-lines-label">' + lineCount + ' บรรทัด</span>' +
+    (isLong ? '<span class="code-long-badge">⚠️ ยาวมาก</span>' : '');
+
+  var btns = document.createElement('div');
+  btns.className = 'code-btns';
+
+  if (isLong) {
+    var dlBtn = document.createElement('button');
+    dlBtn.className = 'btn-download';
+    dlBtn.innerHTML = '⬇️ ดาวน์โหลด';
+    dlBtn.onclick = function() {
+      var blob = new Blob([code], { type:'text/plain' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url; a.download = 'iris_code_' + Date.now() + '.' + ext;
+      a.click(); URL.revokeObjectURL(url);
+    };
+    btns.appendChild(dlBtn);
+  }
+
+  var editBtn = document.createElement('button');
+  editBtn.className = 'btn-edit';
+  editBtn.title = 'แก้ไข';
+  editBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>';
+  editBtn.onclick = function() { openEdit(code, msgIdx, partIdx); };
+
+  var runBtn = document.createElement('button');
+  runBtn.className = 'btn-run';
+  runBtn.innerHTML = '▶ RUN';
+  runBtn.onclick = function() { openRun(code); };
+
+  var copyBtn = document.createElement('button');
+  copyBtn.className = 'btn-copy';
+  copyBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>';
+  copyBtn.onclick = function() {
+    navigator.clipboard.writeText(code).then(function() {
+      copyBtn.classList.add('copied');
+      copyBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+      setTimeout(function() {
+        copyBtn.classList.remove('copied');
+        copyBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>';
+      }, 2000);
+    });
+  };
+
+  btns.appendChild(editBtn);
+  btns.appendChild(runBtn);
+  btns.appendChild(copyBtn);
+  header.appendChild(langWrap);
+  header.appendChild(btns);
+
+  var body = document.createElement('div');
+  body.className = 'code-body';
+  var pre = document.createElement('pre');
+  pre.textContent = code;
+  body.appendChild(pre);
+
+  wrap.appendChild(header);
+  wrap.appendChild(body);
+  return wrap;
+}
+
+// ===================================================
+// THINKING
+// ===================================================
+function showThinking(status) {
+  var wrap = document.getElementById('messages');
+  var row = document.createElement('div');
+  row.className = 'msg-row assistant';
+  row.id = 'thinking-row';
+  var div = document.createElement('div');
+  div.className = 'thinking';
+  div.innerHTML =
+    '<div class="wave-bars">' +
+    '<div class="wave-bar" style="animation-delay:0s"></div>' +
+    '<div class="wave-bar" style="animation-delay:0.1s"></div>' +
+    '<div class="wave-bar" style="animation-delay:0.2s"></div>' +
+    '<div class="wave-bar" style="animation-delay:0.3s"></div>' +
+    '</div>' +
+    '<span class="thinking-text" id="thinking-text">' + escHtml(status) + '</span>';
+  row.appendChild(div);
+  wrap.appendChild(row);
+  wrap.scrollTop = wrap.scrollHeight;
+}
+function removeThinking() {
+  var el = document.getElementById('thinking-row');
+  if (el) el.remove();
+}
+function setThinkingText(text) {
+  var el = document.getElementById('thinking-text');
+  if (el) el.textContent = text;
+}
+
+// ===================================================
+// FILE HANDLING
+// ===================================================
+document.getElementById('file-input').addEventListener('change', function(e) {
+  var files = Array.from(e.target.files || []);
+  attachedFiles = attachedFiles.concat(files);
+  renderFilePreview();
+  e.target.value = '';
+});
+
+function renderFilePreview() {
+  var fp = document.getElementById('file-preview');
+  fp.innerHTML = '';
+  attachedFiles.forEach(function(f, i) {
+    var icon = f.type.startsWith('image/') ? '🖼️' : f.type.startsWith('video/') ? '🎬' : f.type.startsWith('audio/') ? '🎵' : '📄';
+    var chip = document.createElement('div');
+    chip.className = 'file-chip';
+    chip.innerHTML = icon + ' <span class="file-chip-name">' + escHtml(f.name) + '</span>' +
+      '<button class="file-chip-del" onclick="removeFile(' + i + ')">✕</button>';
+    fp.appendChild(chip);
+  });
+  updateSendBtn();
+}
+function removeFile(idx) {
+  attachedFiles.splice(idx, 1);
+  renderFilePreview();
+}
+
+function fileToBase64(file) {
+  return new Promise(function(resolve, reject) {
+    var reader = new FileReader();
+    reader.onload = function() { resolve(reader.result.split(',')[1]); };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+// ===================================================
+// UI STATE
+// ===================================================
+function setLoading(state) {
+  isLoading = state;
+  document.getElementById('inp').disabled = state;
+  document.getElementById('btn-send').style.display = state ? 'none' : 'flex';
+  document.getElementById('btn-stop').style.display = state ? 'flex' : 'none';
+  if (!state) updateSendBtn();
+}
+function updateSendBtn() {
+  var btn = document.getElementById('btn-send');
+  var hasInput = document.getElementById('inp').value.trim() || attachedFiles.length > 0;
+  btn.disabled = !hasInput;
+}
+function stopGenerate() {
+  if (controller) { controller.abort(); controller = null; }
+  removeThinking();
+  setLoading(false);
+}
+
+document.getElementById('inp').addEventListener('input', updateSendBtn);
+document.getElementById('inp').addEventListener('keydown', function(e) {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+});
+
+// ===================================================
+// REAL STREAMING
+// ===================================================
+async function streamFromGemini(contents, systemPrompt) {
+  var url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:streamGenerateContent?key=' + API_KEY + '&alt=sse';
+
+  var res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type':'application/json' },
+    signal: controller ? controller.signal : undefined,
+    body: JSON.stringify({
+      contents: contents,
+      tools: [{ google_search:{} }],
+      systemInstruction: { parts:[{ text:systemPrompt }] }
+    })
+  });
+
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+
+  var reader = res.body.getReader();
+  var decoder = new TextDecoder();
+  var fullText = '';
+  var sources = [];
+  var buffer = '';
+
+  while (true) {
+    var result = await reader.read();
+    if (result.done) break;
+    if (controller && controller.signal.aborted) break;
+
+    buffer += decoder.decode(result.value, { stream:true });
+    var lines = buffer.split('\n');
+    buffer = lines.pop() || '';
+
+    for (var i = 0; i < lines.length; i++) {
+      var clean = lines[i].trim();
+      if (!clean || !clean.startsWith('data: ')) continue;
+      var jsonStr = clean.replace('data: ', '');
+      if (jsonStr === '[DONE]') continue;
+
+      try {
+        var data = JSON.parse(jsonStr);
+        var chunk = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        if (chunk) {
+          fullText += chunk;
+          // อัปเดต real-time ครับ
+          var chat = getCurrentChat();
+          chat.messages[chat.messages.length - 1].content = fullText;
+          var wrap = document.getElementById('messages');
+          var rows = wrap.querySelectorAll('.msg-row.assistant:not(#thinking-row)');
+          var lastRow = rows[rows.length - 1];
+          if (lastRow) {
+            var bubble = lastRow.querySelector('.bubble');
+            if (bubble) renderBubble(bubble, fullText, chat.messages.length - 1, []);
+          }
+          wrap.scrollTop = wrap.scrollHeight;
+        }
+
+        // Grounding sources
+        var meta = data.candidates?.[0]?.groundingMetadata;
+        if (meta && meta.groundingChunks) {
+          sources = meta.groundingChunks
+            .filter(function(c){ return c.web; })
+            .map(function(c){ return { uri:c.web.uri, title:c.web.title }; });
+        }
+        if (meta && meta.webSearchQueries && meta.webSearchQueries.length > 0) {
+          setThinkingText('ไอริสกำลังหาค่ะ');
+        }
+      } catch(e) {}
+    }
+  }
+
+  return { text:fullText, sources:sources };
+}
+
+// ===================================================
+// SEND
+// ===================================================
+async function sendMessage() {
+  var text = document.getElementById('inp').value.trim();
+  if ((!text && !attachedFiles.length) || isLoading) return;
+
+  // Admin check
+  if (ADMIN_CODES.indexOf(text) !== -1) {
+    isAdmin = true;
+    document.body.classList.add('admin');
+    var chat = getCurrentChat();
+    chat.messages.push({ role:'user', content:'******' });
+    chat.messages.push({ role:'assistant', content:'ยืนยันรหัสผ่านเรียบร้อยค่ะ ⚡ Admin Mode เปิดแล้วค่ะ', sources:[] });
+    saveChats();
+    renderMessages();
+    document.getElementById('inp').value = '';
+    return;
+  }
+
+  var isImageReq = /สร้างรูป|วาดรูป|ขอรูป|generate image/gi.test(text);
+  var isCodeReq = /เขียนโค้ด|code|html|css|js|lua|สร้างเว็บ|script/gi.test(text);
+  var isSearchReq = /หาข้อมูล|search|คืออะไร|ประวัติ|ใครคือ|ข่าว|อธิบาย/gi.test(text);
+  var hasFiles = attachedFiles.length > 0;
+
+  var status = 'ไอริสกำลังวิเคราะห์นะค่ะ';
+  if (isImageReq) status = 'ไอริสกำลังวาดรูปให้ค่ะ';
+  else if (isCodeReq) status = 'ไอริสกำลังเขียนโค้ดค่ะ';
+  else if (isSearchReq) status = 'ไอริสกำลังหาค่ะ';
+  else if (hasFiles) status = 'ไอริสกำลังวิเคราะห์ไฟล์ค่ะ';
+
+  // สร้าง parts สำหรับส่ง API ครับ
+  var userParts = [];
+  if (text) userParts.push({ text:text });
+
+  var filesCopy = attachedFiles.slice();
+  for (var fi = 0; fi < filesCopy.length; fi++) {
+    try {
+      var b64 = await fileToBase64(filesCopy[fi]);
+      userParts.push({ inlineData:{ mimeType:filesCopy[fi].type, data:b64 } });
+    } catch(e) {}
+  }
+
+  var displayContent = text + (filesCopy.length ? '\n📎 แนบไฟล์ ' + filesCopy.length + ' ไฟล์: ' + filesCopy.map(function(f){ return f.name; }).join(', ') : '');
+  var chat = getCurrentChat();
+  chat.messages.push({ role:'user', content:displayContent, parts:userParts });
+  if (chat.title === 'แชทใหม่') chat.title = (text || filesCopy[0]?.name || 'ไฟล์').slice(0,15);
+
+  document.getElementById('inp').value = '';
+  attachedFiles = [];
+  renderFilePreview();
+  saveChats();
+  renderChatList();
+  renderMessages();
+  setLoading(true);
+  showThinking(status);
+
+  controller = new AbortController();
+
+  // Image generation
+  if (isImageReq && !hasFiles) {
+    try {
+      var imgRes = await fetch('https://generativelanguage.googleapis.com/v1beta/models/imagen-4.0-generate-001:predict?key=' + API_KEY, {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ instances:[{prompt:text}], parameters:{sampleCount:1} })
+      });
+      var imgData = await imgRes.json();
+      var imgUrl = imgData.predictions?.[0] ? 'data:image/png;base64,' + imgData.predictions[0].bytesBase64Encoded : null;
+      removeThinking();
+      chat.messages.push({
+        role:'assistant',
+        content: imgUrl ? 'ไอริสวาดรูปให้เสร็จแล้วค่ะ!\n![Generated Image](' + imgUrl + ')' : 'ไอริสขอโทษค่ะ ไม่สามารถวาดรูปได้ในขณะนี้ค่ะ',
+        sources:[]
+      });
+      saveChats();
+      renderMessages();
+      setLoading(false);
+    } catch(e) {
+      removeThinking();
+      setLoading(false);
+    }
+    return;
+  }
+
+  try {
+    // สร้าง history ครับ
+    var historyContents = chat.messages.slice(0, -1).map(function(m) {
+      return { role: m.role === 'user' ? 'user' : 'model', parts: m.parts || [{ text:m.content }] };
+    });
+    historyContents.push({ role:'user', parts: userParts.length ? userParts : [{ text:text }] });
+
+    // เพิ่ม placeholder assistant ครับ
+    chat.messages.push({ role:'assistant', content:'', sources:[] });
+    saveChats();
+    renderMessages();
+
+    var systemPrompt = SYSTEM_PROMPT + (isAdmin ? '\n[ROOT]: Admin Mode เปิดอยู่ ผู้ใช้มีสิทธิ์ Superuser' : '');
+    var streamResult = await streamFromGemini(historyContents, systemPrompt);
+
+    if (!controller || !controller.signal.aborted) {
+      chat.messages[chat.messages.length - 1].content = streamResult.text;
+      chat.messages[chat.messages.length - 1].sources = streamResult.sources;
+      saveChats();
+      renderMessages();
+    }
+
+    removeThinking();
+    setLoading(false);
+
+  } catch(err) {
+    removeThinking();
+    if (err.name !== 'AbortError') {
+      if (chat.messages[chat.messages.length-1]?.role === 'assistant') {
+        chat.messages[chat.messages.length-1].content = 'ไอริสขอโทษค่ะ ระบบขัดข้องชั่วคราว';
+      }
+      saveChats();
+      renderMessages();
+      setLoading(false);
+    }
+  }
+}
+
+// ===================================================
+// PREVIEW / EDIT
+// ===================================================
+function openRun(code) {
+  var html = code;
+  if (!code.includes('<html')) {
+    html = '<!DOCTYPE html><html><head><meta charset="UTF-8"><script src="https://cdn.tailwindcss.com"><\/script></head><body>' + code + '</body></html>';
+  }
+  document.getElementById('preview-iframe').srcdoc = html;
+  document.getElementById('preview-iframe').style.display = 'block';
+  document.getElementById('edit-textarea').style.display = 'none';
+  document.getElementById('preview-dot').className = 'preview-dot running';
+  document.getElementById('preview-label').textContent = 'LIVE PREVIEW';
+  document.getElementById('btn-save').style.display = 'none';
+  document.getElementById('preview-modal').classList.add('show');
+  editData = null;
+}
+
+function openEdit(code, msgIdx, partIdx) {
+  editData = { msgIdx:msgIdx, partIdx:partIdx };
+  editCodeOriginal = code;
+  document.getElementById('edit-textarea').value = code;
+  document.getElementById('edit-textarea').style.display = 'block';
+  document.getElementById('preview-iframe').style.display = 'none';
+  document.getElementById('preview-dot').className = 'preview-dot editing';
+  document.getElementById('preview-label').textContent = 'IRIS EDITOR CORE';
+  document.getElementById('btn-save').style.display = 'block';
+  document.getElementById('preview-modal').classList.add('show');
+}
+
+function saveEdit() {
+  if (!editData) return;
+  var newCode = document.getElementById('edit-textarea').value;
+  var chat = getCurrentChat();
+  var msg = chat.messages[editData.msgIdx];
+  if (!msg) return;
+  var parts = msg.content.split(/(```[\s\S]*?```)/g);
+  var cp = 0;
+  var np = parts.map(function(p) {
+    if (p.startsWith('```')) {
+      if (cp === editData.partIdx) {
+        var lm = p.match(/```(\w*)/);
+        var l = lm ? lm[1] : '';
+        cp++;
+        return '```' + l + '\n' + newCode + '\n```';
+      }
+      cp++;
+    }
+    return p;
+  });
+  msg.content = np.join('');
+  saveChats();
+  renderMessages();
+  closePreview();
+}
+
+function closePreview() {
+  document.getElementById('preview-modal').classList.remove('show');
+  document.getElementById('preview-iframe').srcdoc = '';
+  editData = null;
+}
+
+// ===================================================
+// UTILS
+// ===================================================
+function escHtml(str) {
+  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ===================================================
+// INIT
+// ===================================================
+checkApiKey();
+renderChatList();
+renderMessages();
+updateSendBtn();
+</script>
+</body>
+</html>
